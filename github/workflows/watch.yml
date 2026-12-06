@@ -2,11 +2,11 @@ name: Tesla watch
 
 on:
   schedule:
-    - cron: "*/5 * * * *"   # every 5 min (GitHub may delay runs a few minutes)
+    - cron: "*/5 * * * *"
   workflow_dispatch: {}
 
 permissions:
-  contents: write            # lets the job save seen_vins.json so you only get each VIN once
+  contents: write
 
 concurrency:
   group: tesla-watch
