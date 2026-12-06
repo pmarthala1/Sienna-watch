@@ -1,0 +1,47 @@
+name: Tesla watch
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # every 5 min (GitHub may delay runs a few minutes)
+  workflow_dispatch: {}
+
+permissions:
+  contents: write            # lets the job save seen_vins.json so you only get each VIN once
+
+concurrency:
+  group: tesla-watch
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check inventory (plain request)
+        id: plain
+        continue-on-error: true
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python3 tesla_watch.py --once
+
+      - name: Fallback - real browser
+        if: steps.plain.outcome == 'failure'
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+          python3 tesla_watch.py --once --browser
+
+      - name: Save seen VINs
+        run: |
+          git config user.name "tesla-watch"
+          git config user.email "tesla-watch@users.noreply.github.com"
+          git add seen_vins.json || true
+          git diff --cached --quiet || (git commit -m "update seen VINs" && git push)
